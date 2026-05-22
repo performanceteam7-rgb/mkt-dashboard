@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.superpowers/
+docs/superpowers/
+*.log
+.streamlit/secrets.toml
+dashboard.html
+build_html.py

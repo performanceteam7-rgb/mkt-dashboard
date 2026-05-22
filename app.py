@@ -29,6 +29,8 @@ CH_ICONS      = {"구글": "🔵", "메타": "🟣", "네이버": "🟢"}
 # ── 데이터 로드 ──────────────────────────────────────────────────────
 
 def _read_file(path: Path) -> pd.DataFrame:
+    if path.suffix == ".parquet":
+        return pd.read_parquet(path)
     pq = path.with_suffix(".parquet")
     if pq.exists() and pq.stat().st_mtime >= path.stat().st_mtime:
         return pd.read_parquet(pq)
@@ -57,8 +59,7 @@ def _dedupe(paths: list[Path]) -> list[Path]:
 def _scan_key(directory: Path, pattern: str) -> tuple:
     found = []
     for p in sorted(directory.glob(pattern)):
-        t = p.with_suffix(".parquet")
-        target = t if t.exists() else p
+        target = p.with_suffix(".parquet") if p.suffix == ".csv" and p.with_suffix(".parquet").exists() else p
         found.append((str(target), target.stat().st_mtime))
     return tuple(found)
 
@@ -72,12 +73,20 @@ def _load_concat(directory: Path, pattern: str, cache_key: tuple) -> pd.DataFram
     return pd.concat(frames, ignore_index=True)
 
 
+def _best_pattern(directory: Path) -> str:
+    if any(directory.glob("*.csv")):
+        return "*.csv"
+    return "*.parquet"
+
+
 def load_channel() -> pd.DataFrame:
-    return _load_concat(CH_DIR, "*.csv", _scan_key(CH_DIR, "*.csv"))
+    pat = _best_pattern(CH_DIR)
+    return _load_concat(CH_DIR, pat, _scan_key(CH_DIR, pat))
 
 
 def load_appsflyer() -> pd.DataFrame:
-    df = _load_concat(AF_DIR, "*.csv", _scan_key(AF_DIR, "*.csv"))
+    pat = _best_pattern(AF_DIR)
+    df = _load_concat(AF_DIR, pat, _scan_key(AF_DIR, pat))
     if not df.empty:
         df["채널"] = df["미디어소스"].map(CHANNEL_MAP).fillna(df["미디어소스"])
     return df
